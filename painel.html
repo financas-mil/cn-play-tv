@@ -213,7 +213,7 @@
 
   let sb = null, usuario = null;
   let aba = "live", categoria = "", busca = "", pagina = 0, temMais = false;
-  let favoritos = new Map(); // item_key -> item
+  let favoritos = new Map(); let itensLocais = null; let lendoLocal = null;
   const POR_PAGINA = 60;
 
   // Itens fictícios só para a prévia visual, enquanto o Supabase não é ligado.
@@ -246,6 +246,72 @@
     if (error) throw new Error(error.message || "A função do servidor não respondeu.");
     if (data && data.error) throw new Error(data.error);
     return data;
+  }
+
+  function classificarLocal(group, name, url) {
+    const g = (group + " " + name).toLowerCase(); const u = url.toLowerCase();
+    if (u.includes("/series/") || /(série|serie|temporada|novela)/.test(g)) return "series";
+    if (u.includes("/movie/") || /(filme|movie|vod|cinema)/.test(g)) return "movie";
+    return "live";
+  }
+  async function lerListaNoAparelho() {
+    if (itensLocais) return itensLocais;
+    if (lendoLocal) return lendoLocal;
+    lendoLocal = (async () => {
+      const { data } = await sb.from("playlists").select("playlist_url").eq("user_id", usuario.id).maybeSingle();
+      if (!data || !data.playlist_url) throw new Error("Cole o link da sua lista aqui em cima para começar.");
+      let url = data.playlist_url.trim();
+      const tentativas = [url];
+      if (url.startsWith("http://")) tentativas.push("https://" + url.slice(7));
+      let resp = null, ultimoErro = null;
+      for (const t of tentativas) {
+        try { resp = await fetch(t); if (resp.ok) break; ultimoErro = new Error("código " + resp.status); resp = null; }
+        catch (e) { ultimoErro = e; }
+      }
+      if (!resp || !resp.body) throw new Error("Também não consegui ler a lista pelo seu aparelho agora (" + (ultimoErro ? ultimoErro.message : "sem resposta") + "). O navegador pode ter bloqueado o endereço da lista.");
+      const reader = resp.body.getReader(); const decoder = new TextDecoder();
+      let resto = "", pendente = null; const itens = []; let index = 0;
+      const linha = (bruta) => {
+        const l = bruta.trim(); if (!l) return;
+        if (l.startsWith("#EXTINF")) {
+          const v = l.lastIndexOf(",");
+          const attr = (n) => { const m = l.match(new RegExp(n + '="([^"]*)"')); return m ? m[1] : ""; };
+          pendente = { name: v >= 0 ? l.slice(v + 1).trim() : "Sem nome", category: attr("group-title") || "Sem categoria", logo: attr("tvg-logo") };
+        } else if (!l.startsWith("#") && pendente) {
+          itens.push({ ...pendente, index: index++, url: l, kind: classificarLocal(pendente.category, pendente.name, l) });
+          pendente = null;
+          if (itens.length % 20000 === 0) grade.innerHTML = '<div class="vazio">Lendo sua lista pelo aparelho... ' + itens.length.toLocaleString("pt-BR") + ' itens</div>';
+        }
+      };
+      while (true) {
+        const { done, value } = await reader.read(); if (done) break;
+        resto += decoder.decode(value, { stream: true });
+        let q; while ((q = resto.indexOf("\n")) >= 0) { linha(resto.slice(0, q)); resto = resto.slice(q + 1); }
+      }
+      if (resto) linha(resto);
+      itensLocais = itens;
+      return itens;
+    })();
+    try { return await lendoLocal; } finally { lendoLocal = null; }
+  }
+  function categoriasLocais() {
+    const cont = new Map();
+    (itensLocais || []).forEach((i) => { if (i.kind === aba) cont.set(i.category, (cont.get(i.category) || 0) + 1); });
+    return [...cont.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+  }
+  function desenharChips(cats) {
+    chipsBox.innerHTML = "";
+    const todas = document.createElement("button");
+    todas.className = "chip" + (categoria === "" ? " ativo" : ""); todas.textContent = "Todas";
+    todas.onclick = () => { categoria = ""; carregarCategorias(); carregar(true); };
+    chipsBox.appendChild(todas);
+    cats.slice(0, 80).forEach((c) => {
+      const chip = document.createElement("button");
+      chip.className = "chip" + (categoria === c.name ? " ativo" : "");
+      chip.textContent = c.name + " (" + c.count + ")";
+      chip.onclick = () => { categoria = c.name; carregarCategorias(); carregar(true); };
+      chipsBox.appendChild(chip);
+    });
   }
 
   function card(item) {
@@ -293,21 +359,11 @@
   async function carregarCategorias() {
     chipsBox.innerHTML = "";
     if (!configurado || aba === "favorites") return;
+    if (itensLocais) { desenharChips(categoriasLocais()); return; }
     try {
       const data = await chamarFuncao({ action: "categories", kind: aba });
-      const todas = document.createElement("button");
-      todas.className = "chip" + (categoria === "" ? " ativo" : "");
-      todas.textContent = "Todas";
-      todas.onclick = () => { categoria = ""; carregarCategorias(); carregar(true); };
-      chipsBox.appendChild(todas);
-      (data.categories || []).slice(0, 80).forEach((c) => {
-        const chip = document.createElement("button");
-        chip.className = "chip" + (categoria === c.name ? " ativo" : "");
-        chip.textContent = `${c.name} (${c.count})`;
-        chip.onclick = () => { categoria = c.name; carregarCategorias(); carregar(true); };
-        chipsBox.appendChild(chip);
-      });
-    } catch (e) { /* categorias são um extra; a grade mostra o erro principal */ }
+      desenharChips(data.categories || []);
+    } catch (e) { if (itensLocais) desenharChips(categoriasLocais()); }
   }
 
   async function carregar(reiniciar) {
@@ -360,9 +416,21 @@
         vazio.style.display = "block";
       }
     } catch (e) {
-      grade.innerHTML = "";
-      vazio.textContent = "Não consegui carregar: " + e.message;
-      vazio.style.display = "block";
+      try {
+        grade.innerHTML = '<div class="vazio">O servidor recusou. Lendo sua lista pelo seu aparelho...</div>';
+        const todos = await lerListaNoAparelho();
+        carregarCategorias();
+        const filtrados = todos.filter((i) => i.kind === aba && (!categoria || i.category === categoria) && (!busca || i.name.toLowerCase().includes(busca.toLowerCase())));
+        grade.innerHTML = "";
+        filtrados.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).forEach((i) => grade.appendChild(card(i)));
+        temMais = filtrados.length > (pagina + 1) * POR_PAGINA;
+        btnMais.style.display = temMais ? "" : "none";
+        if (!filtrados.length) { vazio.textContent = "Nada encontrado. Tente outra busca ou categoria."; vazio.style.display = "block"; }
+      } catch (e2) {
+        grade.innerHTML = "";
+        vazio.textContent = "Não consegui carregar: " + e2.message;
+        vazio.style.display = "block";
+      }
     }
   }
 
@@ -403,8 +471,12 @@
       return;
     }
 
+    if (item.url) {
+      let u = item.url;
+      if (/\.ts(\?|$)/i.test(u)) u = u.replace(/\.ts(\?|$)/i, ".m3u8$1");
+      tocar(u); registrarContinuar(item); return;
+    }
     try {
-      // Pede um endereço temporário de reprodução (expira em 2 horas).
       const data = await chamarFuncao(item.index >= 0
         ? { action: "play_token", index: item.index }
         : { action: "play_token", name: item.name, kind: item.kind });
@@ -418,7 +490,7 @@
   }
 
   function tocar(url) {
-    const ehHls = url.includes("action=stream");
+    const ehHls = url.includes("action=stream") || url.includes(".m3u8");
     if (video.canPlayType("application/vnd.apple.mpegurl")) {
       video.src = url;
     } else if (ehHls && window.Hls && Hls.isSupported()) {
@@ -524,7 +596,7 @@
       const { error } = await sb.from("playlists")
         .upsert({ user_id: usuario.id, playlist_url: url });
       if (error) throw error;
-      listaUrl.value = "";
+      listaUrl.value = ""; itensLocais = null;
       mostrarAviso("");
       listaJaSalva();
       carregarCategorias();
