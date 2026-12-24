@@ -163,6 +163,7 @@
       <input id="listaUrl" type="url" placeholder="Cole o link da lista aqui" autocomplete="off">
       <button class="btn" id="btnSalvarLista">Salvar lista</button>
       <button class="btn btn-claro" id="btnTrocarLista" style="display:none">Trocar lista</button>
+      <button class="btn btn-claro" id="btnBaixarArquivo">Baixar arquivo da lista</button>
       <button class="btn btn-claro" id="btnArquivo">Enviar arquivo da lista</button>
       <input id="arquivoLista" type="file" accept=".m3u,.m3u8,.txt,text/plain" style="display:none">
     </div>
@@ -641,6 +642,14 @@
     }
   };
 
+  document.getElementById("btnBaixarArquivo").onclick = async () => {
+    const { data } = await sb.from("playlists").select("playlist_url").eq("user_id", usuario.id).maybeSingle();
+    if (!data || !data.playlist_url) { mostrarAviso("Primeiro cole e salve o link da lista aqui em cima."); return; }
+    mostrarAviso("Baixando o arquivo da lista... Depois toque em Enviar arquivo da lista e escolha o arquivo baixado.");
+    const a = document.createElement("a");
+    a.href = data.playlist_url.trim(); a.download = "lista.m3u"; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+  };
   document.getElementById("btnArquivo").onclick = () => document.getElementById("arquivoLista").click();
   document.getElementById("arquivoLista").onchange = async (e) => {
     const arquivo = e.target.files[0]; if (!arquivo) return;
