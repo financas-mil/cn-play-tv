@@ -163,6 +163,8 @@
       <input id="listaUrl" type="url" placeholder="Cole o link da lista aqui" autocomplete="off">
       <button class="btn" id="btnSalvarLista">Salvar lista</button>
       <button class="btn btn-claro" id="btnTrocarLista" style="display:none">Trocar lista</button>
+      <button class="btn btn-claro" id="btnArquivo">Enviar arquivo da lista</button>
+      <input id="arquivoLista" type="file" accept=".m3u,.m3u8,.txt,text/plain" style="display:none">
     </div>
   </section>
 
@@ -254,8 +256,38 @@
     if (u.includes("/movie/") || /(filme|movie|vod|cinema)/.test(g)) return "movie";
     return "live";
   }
+  function idbAbrir() {
+    return new Promise((res, rej) => {
+      const req = indexedDB.open("cnplay", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("dados");
+      req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
+    });
+  }
+  async function idbSalvar(itens) {
+    try { const db = await idbAbrir(); await new Promise((res, rej) => { const tx = db.transaction("dados", "readwrite"); tx.objectStore("dados").put(itens, "itens"); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) {}
+  }
+  async function idbLer() {
+    try { const db = await idbAbrir(); return await new Promise((res) => { const r = db.transaction("dados").objectStore("dados").get("itens"); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; }
+  }
+  function analisarTextoLista(texto) {
+    const itens = []; let pendente = null; let index = 0;
+    for (const bruta of texto.split("\n")) {
+      const l = bruta.trim(); if (!l) continue;
+      if (l.startsWith("#EXTINF")) {
+        const v = l.lastIndexOf(",");
+        const attr = (n) => { const m = l.match(new RegExp(n + '="([^"]*)"')); return m ? m[1] : ""; };
+        pendente = { name: v >= 0 ? l.slice(v + 1).trim() : "Sem nome", category: attr("group-title") || "Sem categoria", logo: attr("tvg-logo") };
+      } else if (!l.startsWith("#") && pendente) {
+        itens.push({ ...pendente, index: index++, url: l, kind: classificarLocal(pendente.category, pendente.name, l) });
+        pendente = null;
+      }
+    }
+    return itens;
+  }
   async function lerListaNoAparelho() {
     if (itensLocais) return itensLocais;
+    const guardados = await idbLer();
+    if (guardados && guardados.length) { itensLocais = guardados; return guardados; }
     if (lendoLocal) return lendoLocal;
     lendoLocal = (async () => {
       const { data } = await sb.from("playlists").select("playlist_url").eq("user_id", usuario.id).maybeSingle();
@@ -289,7 +321,7 @@
         let q; while ((q = resto.indexOf("\n")) >= 0) { linha(resto.slice(0, q)); resto = resto.slice(q + 1); }
       }
       if (resto) linha(resto);
-      itensLocais = itens;
+      itensLocais = itens; idbSalvar(itens);
       return itens;
     })();
     try { return await lendoLocal; } finally { lendoLocal = null; }
@@ -606,6 +638,22 @@
     } finally {
       btnSalvarLista.disabled = false;
       btnSalvarLista.textContent = "Salvar lista";
+    }
+  };
+
+  document.getElementById("btnArquivo").onclick = () => document.getElementById("arquivoLista").click();
+  document.getElementById("arquivoLista").onchange = async (e) => {
+    const arquivo = e.target.files[0]; if (!arquivo) return;
+    grade.innerHTML = '<div class="vazio">Lendo o arquivo da lista...</div>';
+    try {
+      const texto = await arquivo.text();
+      const itens = analisarTextoLista(texto);
+      if (!itens.length) throw new Error("Não achei canais nesse arquivo. Confira se é o arquivo da lista (.m3u).");
+      itensLocais = itens; await idbSalvar(itens);
+      mostrarAviso("Lista lida pelo arquivo: " + itens.length.toLocaleString("pt-BR") + " itens guardados neste aparelho.");
+      carregarCategorias(); carregar(true);
+    } catch (err) {
+      grade.innerHTML = ""; vazio.textContent = "Não consegui ler o arquivo: " + err.message; vazio.style.display = "block";
     }
   };
 
