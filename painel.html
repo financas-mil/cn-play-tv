@@ -505,7 +505,8 @@
     }
 
     if (item.url) {
-      let u = item.url;
+      let u = item.url.trim();
+      if (u.startsWith("http://")) u = "https://" + u.slice(7);
       if (/\.ts(\?|$)/i.test(u)) u = u.replace(/\.ts(\?|$)/i, ".m3u8$1");
       tocar(u); registrarContinuar(item); return;
     }
@@ -548,6 +549,10 @@
     });
   }
 
+  video.addEventListener("error", () => {
+    erroPlayer.textContent = "Este item não abriu no navegador do celular. Filmes e séries dessa lista costumam vir num formato que o navegador não toca; testa um canal ao vivo comum para confirmar.";
+    erroPlayer.style.display = "block";
+  }, true);
   function pararVideo() {
     if (hls) { hls.destroy(); hls = null; }
     video.pause();
