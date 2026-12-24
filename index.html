@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CN Play TV — Entrar</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="logo-quadrada.jpg">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    background:
+      radial-gradient(900px 500px at 80% -10%, rgba(124,58,237,.35), transparent 60%),
+      radial-gradient(800px 500px at 10% 110%, rgba(14,165,233,.28), transparent 60%),
+      #05060f;
+    color: #f4f6ff; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .card {
+    width: 100%; max-width: 420px; background: rgba(13,16,38,.88);
+    border: 1px solid rgba(96,165,250,.35); border-radius: 22px;
+    padding: 28px 26px 24px; box-shadow: 0 0 45px rgba(59,130,246,.25);
+  }
+  .logo { width: 100%; border-radius: 14px; display: block; margin-bottom: 18px; }
+  h1 { font-size: 1.35rem; text-align: center; margin-bottom: 6px; }
+  .sub { text-align: center; color: #aab4e8; font-size: .95rem; margin-bottom: 20px; }
+  label { display: block; font-size: .9rem; color: #c7cff5; margin: 14px 0 6px; }
+  input {
+    width: 100%; padding: 13px 14px; border-radius: 12px; font-size: 1rem;
+    border: 1px solid rgba(96,165,250,.4); background: #0a0d24; color: #fff;
+  }
+  input:focus { outline: 2px solid #38bdf8; border-color: transparent; }
+  button {
+    width: 100%; margin-top: 20px; padding: 14px; border: 0; border-radius: 12px;
+    font-size: 1.05rem; font-weight: 700; color: #fff; cursor: pointer;
+    background: linear-gradient(90deg, #0ea5e9, #2563eb 55%, #7c3aed);
+    box-shadow: 0 0 22px rgba(56,189,248,.45);
+  }
+  button:disabled { opacity: .6; cursor: wait; }
+  .links { display: flex; justify-content: space-between; margin-top: 16px; }
+  .links a { color: #7dd3fc; text-decoration: none; font-size: .92rem; cursor: pointer; }
+  .msg { margin-top: 16px; padding: 12px; border-radius: 12px; font-size: .95rem; display: none; }
+  .msg.erro { display: block; background: rgba(220,38,38,.16); border: 1px solid rgba(248,113,113,.6); }
+  .msg.ok { display: block; background: rgba(22,163,74,.16); border: 1px solid rgba(74,222,128,.6); }
+  .aviso {
+    margin-top: 18px; padding: 12px; border-radius: 12px; font-size: .9rem;
+    background: rgba(234,179,8,.12); border: 1px solid rgba(250,204,21,.5); color: #fde68a;
+    display: none;
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <img class="logo" src="logo.jpg" alt="CN Play TV">
+  <h1 id="titulo">Entrar no CN Play TV</h1>
+  <p class="sub">Seus canais, filmes e séries, só para você.</p>
+
+  <form id="form">
+    <label for="email">E-mail</label>
+    <input id="email" type="email" autocomplete="email" required placeholder="seu@email.com">
+    <label for="senha" id="labelSenha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" placeholder="Sua senha">
+    <button id="btn" type="submit">Entrar</button>
+  </form>
+
+  <div class="links">
+    <a id="linkCriar">Criar conta</a>
+    <a id="linkRecuperar">Esqueci a senha</a>
+  </div>
+
+  <div class="msg" id="msg" role="alert"></div>
+  <div class="aviso" id="avisoConfig">
+    Modo prévia: o Supabase ainda não foi ligado (config.js com textos de exemplo).
+    <a href="painel.html" style="color:#7dd3fc">Ver a tela do player com itens de exemplo</a>.
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const cfg = window.CNPLAY_CONFIG || {};
+  const configurado = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("COLE_AQUI")
+    && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes("COLE_AQUI");
+  const msg = document.getElementById("msg");
+  const btn = document.getElementById("btn");
+  let modo = "entrar"; // entrar | criar | recuperar
+
+  function mostrar(texto, tipo) {
+    msg.textContent = texto;
+    msg.className = "msg " + tipo;
+  }
+
+  function trocarModo(novo) {
+    modo = novo;
+    const titulo = document.getElementById("titulo");
+    const labelSenha = document.getElementById("labelSenha");
+    const senha = document.getElementById("senha");
+    if (modo === "criar") {
+      titulo.textContent = "Criar conta no CN Play TV";
+      btn.textContent = "Criar conta e entrar";
+      labelSenha.style.display = ""; senha.style.display = ""; senha.required = true;
+      senha.autocomplete = "new-password";
+    } else if (modo === "recuperar") {
+      titulo.textContent = "Recuperar a senha";
+      btn.textContent = "Enviar e-mail de recuperação";
+      labelSenha.style.display = "none"; senha.style.display = "none"; senha.required = false;
+    } else {
+      titulo.textContent = "Entrar no CN Play TV";
+      btn.textContent = "Entrar";
+      labelSenha.style.display = ""; senha.style.display = ""; senha.required = true;
+      senha.autocomplete = "current-password";
+    }
+    msg.className = "msg";
+  }
+
+  document.getElementById("linkCriar").onclick = () =>
+    trocarModo(modo === "criar" ? "entrar" : "criar");
+  document.getElementById("linkRecuperar").onclick = () =>
+    trocarModo(modo === "recuperar" ? "entrar" : "recuperar");
+
+  if (!configurado) {
+    document.getElementById("avisoConfig").style.display = "block";
+  } else {
+    const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    // Se já estiver logado, vai direto para o player.
+    sb.auth.getSession().then(({ data }) => {
+      if (data.session) location.replace("painel.html");
+    });
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("email").value.trim();
+      const senha = document.getElementById("senha").value;
+      btn.disabled = true;
+      try {
+        if (modo === "recuperar") {
+          const { error } = await sb.auth.resetPasswordForEmail(email, {
+            redirectTo: location.origin + location.pathname.replace(/index\.html$/, "") + "index.html"
+          });
+          if (error) throw error;
+          mostrar("E-mail de recuperação enviado. Olhe sua caixa de entrada.", "ok");
+        } else if (modo === "criar") {
+          const { data, error } = await sb.auth.signUp({ email, password: senha });
+          if (error) throw error;
+          if (data.session) location.replace("painel.html");
+          else mostrar("Conta criada. Confirme pelo e-mail e depois entre aqui.", "ok");
+        } else {
+          const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+          if (error) throw error;
+          location.replace("painel.html");
+        }
+      } catch (err) {
+        mostrar(traduzirErro(err.message), "erro");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  function traduzirErro(m) {
+    if (!m) return "Algo deu errado. Tente de novo.";
+    if (m.includes("Invalid login credentials")) return "E-mail ou senha errados. Confira e tente de novo.";
+    if (m.includes("User already registered")) return "Esse e-mail já tem conta. Use Entrar.";
+    if (m.includes("Password should be")) return "A senha precisa ter pelo menos 6 caracteres.";
+    if (m.includes("rate limit") || m.includes("Rate limit")) return "Muitas tentativas seguidas. Espere um pouco e tente de novo.";
+    return "Não deu certo: " + m;
+  }
+</script>
+</body>
+</html>

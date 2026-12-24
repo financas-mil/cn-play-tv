@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CN Play TV</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="logo-quadrada.jpg">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    background:
+      radial-gradient(1000px 520px at 85% -10%, rgba(124,58,237,.32), transparent 60%),
+      radial-gradient(900px 520px at 5% 110%, rgba(14,165,233,.24), transparent 60%),
+      #05060f;
+    color: #f4f6ff; min-height: 100vh; padding-bottom: 84px;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px);
+    background: rgba(5,6,15,.82); border-bottom: 1px solid rgba(96,165,250,.25);
+    padding: 10px 16px; display: flex; align-items: center; gap: 14px;
+  }
+  header img { height: 44px; border-radius: 10px; }
+  .busca {
+    flex: 1; max-width: 560px; margin-left: auto; display: flex; align-items: center;
+    background: #0a0d24; border: 1px solid rgba(96,165,250,.45); border-radius: 999px;
+    padding: 4px 6px 4px 16px;
+  }
+  .busca input {
+    flex: 1; background: transparent; border: 0; color: #fff; font-size: 1rem; padding: 8px 4px;
+  }
+  .busca input:focus { outline: none; }
+  .btn-sair {
+    background: transparent; color: #aab4e8; border: 1px solid rgba(170,180,232,.4);
+    border-radius: 999px; padding: 9px 16px; cursor: pointer; font-size: .95rem;
+  }
+  main { max-width: 1280px; margin: 0 auto; padding: 18px 16px; }
+  .aviso {
+    padding: 14px 16px; border-radius: 14px; margin-bottom: 18px; font-size: .98rem;
+    background: rgba(234,179,8,.12); border: 1px solid rgba(250,204,21,.5); color: #fde68a;
+  }
+  .hero {
+    border-radius: 22px; padding: 34px 26px; margin-bottom: 24px;
+    background: linear-gradient(100deg, rgba(14,165,233,.35), rgba(37,99,235,.28) 55%, rgba(124,58,237,.38));
+    border: 1px solid rgba(96,165,250,.45); box-shadow: 0 0 40px rgba(59,130,246,.25);
+  }
+  .hero h1 { font-size: clamp(1.6rem, 4vw, 2.6rem); margin-bottom: 8px; }
+  .hero p { color: #dbe4ff; max-width: 640px; }
+  .lista-box {
+    background: rgba(13,16,38,.9); border: 1px solid rgba(96,165,250,.35);
+    border-radius: 18px; padding: 20px; margin-bottom: 24px;
+  }
+  .lista-box h2 { font-size: 1.15rem; margin-bottom: 8px; }
+  .lista-box p { color: #aab4e8; margin-bottom: 14px; }
+  .lista-linha { display: flex; gap: 10px; flex-wrap: wrap; }
+  .lista-linha input {
+    flex: 1; min-width: 240px; padding: 13px 14px; border-radius: 12px; font-size: 1rem;
+    border: 1px solid rgba(96,165,250,.4); background: #0a0d24; color: #fff;
+  }
+  .btn {
+    border: 0; border-radius: 12px; padding: 13px 22px; font-size: 1rem; font-weight: 700;
+    color: #fff; cursor: pointer;
+    background: linear-gradient(90deg, #0ea5e9, #2563eb 55%, #7c3aed);
+    box-shadow: 0 0 20px rgba(56,189,248,.4);
+  }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .btn-claro { background: rgba(96,165,250,.18); box-shadow: none; border: 1px solid rgba(96,165,250,.5); }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 14px; scrollbar-width: thin; }
+  .chip {
+    flex: 0 0 auto; border: 1px solid rgba(96,165,250,.45); color: #dbe4ff;
+    background: rgba(13,16,38,.85); border-radius: 999px; padding: 8px 16px;
+    cursor: pointer; font-size: .92rem; white-space: nowrap;
+  }
+  .chip.ativo { background: linear-gradient(90deg, #0ea5e9, #7c3aed); color: #fff; border-color: transparent; }
+  h2.secao { font-size: 1.3rem; margin: 22px 0 12px; }
+  .grade {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .card {
+    background: rgba(13,16,38,.92); border: 1px solid rgba(96,165,250,.28);
+    border-radius: 16px; overflow: hidden; cursor: pointer; position: relative;
+    transition: transform .15s, box-shadow .15s;
+  }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 8px 28px rgba(56,189,248,.35); }
+  .capa {
+    aspect-ratio: 16/10; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0c1440, #1e1b4b 60%, #3b0764);
+    color: #7dd3fc; font-size: 2rem; font-weight: 800; overflow: hidden;
+  }
+  .capa img { width: 100%; height: 100%; object-fit: contain; background: #0a0d24; }
+  .card .info { padding: 10px 12px 12px; }
+  .card .nome {
+    font-size: .95rem; font-weight: 600; line-height: 1.25;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card .cat { color: #8b96c9; font-size: .82rem; margin-top: 4px; }
+  .badge {
+    position: absolute; top: 8px; left: 8px; background: #dc2626; color: #fff;
+    font-size: .68rem; font-weight: 800; letter-spacing: .04em;
+    padding: 3px 8px; border-radius: 999px;
+  }
+  .fav {
+    position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 50%;
+    border: 0; cursor: pointer; font-size: 1.05rem; color: #fff;
+    background: rgba(5,6,15,.65);
+  }
+  .fav.ativo { color: #fbbf24; }
+  .vazio { color: #aab4e8; padding: 26px 6px; font-size: 1rem; }
+  .mais { text-align: center; margin: 24px 0 8px; }
+  nav.abas {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: rgba(5,6,15,.94); border-top: 1px solid rgba(96,165,250,.3);
+    display: flex; justify-content: space-around; padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+  }
+  nav.abas button {
+    background: transparent; border: 0; color: #aab4e8; cursor: pointer;
+    font-size: .82rem; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 4px 10px; border-radius: 12px;
+  }
+  nav.abas button .icone { font-size: 1.25rem; }
+  nav.abas button.ativo { color: #fff; background: linear-gradient(90deg, rgba(14,165,233,.35), rgba(124,58,237,.35)); }
+  .player {
+    position: fixed; inset: 0; z-index: 50; background: #000; display: none;
+    flex-direction: column;
+  }
+  .player.aberto { display: flex; }
+  .player .topo {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    background: rgba(5,6,15,.9);
+  }
+  .player .topo .nome { flex: 1; font-weight: 700; font-size: 1.05rem; }
+  .player video { flex: 1; width: 100%; background: #000; }
+  .player .erro-player { padding: 14px 16px; color: #fca5a5; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.jpg" alt="CN Play TV">
+  <div class="busca">
+    <input id="busca" type="search" placeholder="Buscar canal, filme ou série...">
+  </div>
+  <button class="btn-sair" id="btnSair">Sair</button>
+</header>
+
+<main>
+  <div class="aviso" id="aviso" style="display:none"></div>
+
+  <section class="hero">
+    <h1>CN Play TV</h1>
+    <p>Canais ao vivo, filmes e séries da sua lista, num só lugar e só para você.</p>
+  </section>
+
+  <section class="lista-box" id="listaBox">
+    <h2>Sua lista</h2>
+    <p id="listaTexto">Cole aqui o link da sua lista M3U. Ele fica salvo só na sua conta,
+       protegido pelo seu login. Não cole esse link em conversa nenhuma.</p>
+    <div class="lista-linha">
+      <input id="listaUrl" type="url" placeholder="Cole o link da lista aqui" autocomplete="off">
+      <button class="btn" id="btnSalvarLista">Salvar lista</button>
+      <button class="btn btn-claro" id="btnTrocarLista" style="display:none">Trocar lista</button>
+    </div>
+  </section>
+
+  <div id="continuarBox" style="display:none">
+    <h2 class="secao">Continuar assistindo</h2>
+    <div class="grade" id="continuarGrade"></div>
+  </div>
+
+  <h2 class="secao" id="tituloSecao">Canais ao vivo</h2>
+  <div class="chips" id="chips"></div>
+  <div class="grade" id="grade"></div>
+  <div class="vazio" id="vazio" style="display:none"></div>
+  <div class="mais">
+    <button class="btn btn-claro" id="btnMais" style="display:none">Carregar mais</button>
+  </div>
+</main>
+
+<nav class="abas" id="abas">
+  <button data-aba="live" class="ativo"><span class="icone">📺</span>Canais</button>
+  <button data-aba="movie"><span class="icone">🎬</span>Filmes</button>
+  <button data-aba="series"><span class="icone">🍿</span>Séries</button>
+  <button data-aba="favorites"><span class="icone">★</span>Favoritos</button>
+</nav>
+
+<div class="player" id="player">
+  <div class="topo">
+    <button class="btn-sair" id="btnFecharPlayer">← Voltar</button>
+    <div class="nome" id="playerNome"></div>
+    <button class="btn-sair" id="btnTelaCheia">Tela cheia</button>
+  </div>
+  <video id="video" controls playsinline></video>
+  <div class="erro-player" id="erroPlayer"></div>
+</div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+<script>
+  const cfg = window.CNPLAY_CONFIG || {};
+  const configurado = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("COLE_AQUI")
+    && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.includes("COLE_AQUI");
+  const aviso = document.getElementById("aviso");
+  const grade = document.getElementById("grade");
+  const chipsBox = document.getElementById("chips");
+  const vazio = document.getElementById("vazio");
+  const btnMais = document.getElementById("btnMais");
+  const TITULOS = { live: "Canais ao vivo", movie: "Filmes", series: "Séries", favorites: "Favoritos" };
+
+  let sb = null, usuario = null;
+  let aba = "live", categoria = "", busca = "", pagina = 0, temMais = false;
+  let favoritos = new Map(); // item_key -> item
+  const POR_PAGINA = 60;
+
+  // Itens fictícios só para a prévia visual, enquanto o Supabase não é ligado.
+  const PREVIA = {
+    live: [
+      { index: -1, name: "Canal de exemplo 1", category: "Abertos", kind: "live", logo: "" },
+      { index: -2, name: "Canal de exemplo 2", category: "Esportes", kind: "live", logo: "" },
+      { index: -3, name: "Canal de exemplo 3", category: "Notícias", kind: "live", logo: "" }
+    ],
+    movie: [
+      { index: -4, name: "Filme de exemplo", category: "Ação", kind: "movie", logo: "" },
+      { index: -5, name: "Outro filme de exemplo", category: "Comédia", kind: "movie", logo: "" }
+    ],
+    series: [
+      { index: -6, name: "Série de exemplo", category: "Drama", kind: "series", logo: "" }
+    ]
+  };
+
+  function chaveItem(item) {
+    return (item.kind + "|" + item.name).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function mostrarAviso(texto) {
+    aviso.textContent = texto;
+    aviso.style.display = texto ? "block" : "none";
+  }
+
+  async function chamarFuncao(corpo) {
+    const { data, error } = await sb.functions.invoke("playlist-proxy", { body: corpo });
+    if (error) throw new Error(error.message || "A função do servidor não respondeu.");
+    if (data && data.error) throw new Error(data.error);
+    return data;
+  }
+
+  function card(item) {
+    const el = document.createElement("div");
+    el.className = "card";
+    const capa = item.logo
+      ? `<img src="${item.logo}" alt="" loading="lazy" onerror="this.remove()">`
+      : "▶";
+    const fav = favoritos.has(chaveItem(item));
+    el.innerHTML = `
+      ${item.kind === "live" ? '<span class="badge">AO VIVO</span>' : ""}
+      <button class="fav ${fav ? "ativo" : ""}" title="Favoritar">${fav ? "★" : "☆"}</button>
+      <div class="capa">${capa}</div>
+      <div class="info">
+        <div class="nome"></div>
+        <div class="cat"></div>
+      </div>`;
+    el.querySelector(".nome").textContent = item.name;
+    el.querySelector(".cat").textContent = item.category || "";
+    el.querySelector(".fav").onclick = (e) => { e.stopPropagation(); alternarFavorito(item, el); };
+    el.onclick = () => assistir(item);
+    return el;
+  }
+
+  async function alternarFavorito(item, el) {
+    const chave = chaveItem(item);
+    const btn = el.querySelector(".fav");
+    if (favoritos.has(chave)) {
+      favoritos.delete(chave);
+      btn.textContent = "☆"; btn.classList.remove("ativo");
+      if (configurado) await sb.from("favorites").delete().eq("item_key", chave);
+      if (aba === "favorites") carregar(true);
+    } else {
+      favoritos.set(chave, item);
+      btn.textContent = "★"; btn.classList.add("ativo");
+      if (configurado) {
+        await sb.from("favorites").upsert({
+          user_id: usuario.id, item_key: chave, name: item.name,
+          kind: item.kind, category: item.category || null, logo: item.logo || null
+        });
+      }
+    }
+  }
+
+  async function carregarCategorias() {
+    chipsBox.innerHTML = "";
+    if (!configurado || aba === "favorites") return;
+    try {
+      const data = await chamarFuncao({ action: "categories", kind: aba });
+      const todas = document.createElement("button");
+      todas.className = "chip" + (categoria === "" ? " ativo" : "");
+      todas.textContent = "Todas";
+      todas.onclick = () => { categoria = ""; carregarCategorias(); carregar(true); };
+      chipsBox.appendChild(todas);
+      (data.categories || []).slice(0, 80).forEach((c) => {
+        const chip = document.createElement("button");
+        chip.className = "chip" + (categoria === c.name ? " ativo" : "");
+        chip.textContent = `${c.name} (${c.count})`;
+        chip.onclick = () => { categoria = c.name; carregarCategorias(); carregar(true); };
+        chipsBox.appendChild(chip);
+      });
+    } catch (e) { /* categorias são um extra; a grade mostra o erro principal */ }
+  }
+
+  async function carregar(reiniciar) {
+    if (reiniciar) { pagina = 0; grade.innerHTML = ""; }
+    document.getElementById("tituloSecao").textContent =
+      busca ? `Resultados para "${busca}"` : TITULOS[aba];
+    vazio.style.display = "none";
+    btnMais.style.display = "none";
+
+    if (!configurado) {
+      let itens = aba === "favorites"
+        ? [...favoritos.values()]
+        : (PREVIA[aba] || []).filter((i) =>
+            !busca || i.name.toLowerCase().includes(busca.toLowerCase()));
+      itens.forEach((i) => grade.appendChild(card(i)));
+      if (!itens.length) {
+        vazio.textContent = aba === "favorites"
+          ? "Nenhum favorito ainda. Toque na estrela de um item para favoritar."
+          : "Nada encontrado na prévia.";
+        vazio.style.display = "block";
+      }
+      return;
+    }
+
+    if (aba === "favorites") {
+      const itens = [...favoritos.values()].filter((i) =>
+        !busca || i.name.toLowerCase().includes(busca.toLowerCase()));
+      itens.forEach((i) => grade.appendChild(card(i)));
+      if (!itens.length) {
+        vazio.textContent = "Nenhum favorito ainda. Toque na estrela de um item para favoritar.";
+        vazio.style.display = "block";
+      }
+      return;
+    }
+
+    grade.innerHTML = '<div class="vazio">Carregando...</div>';
+    try {
+      const data = await chamarFuncao({
+        action: "items", kind: aba, category: categoria, q: busca,
+        offset: pagina * POR_PAGINA, limit: POR_PAGINA
+      });
+      if (pagina === 0) grade.innerHTML = "";
+      (data.items || []).forEach((i) => grade.appendChild(card(i)));
+      temMais = !!data.hasMore;
+      btnMais.style.display = temMais ? "" : "none";
+      if (!(data.items || []).length && pagina === 0) {
+        vazio.textContent = data.semLista
+          ? "Cole o link da sua lista aqui em cima para começar."
+          : "Nada encontrado. Tente outra busca ou categoria.";
+        vazio.style.display = "block";
+      }
+    } catch (e) {
+      grade.innerHTML = "";
+      vazio.textContent = "Não consegui carregar: " + e.message;
+      vazio.style.display = "block";
+    }
+  }
+
+  btnMais.onclick = () => { pagina++; carregar(false); };
+
+  let timerBusca;
+  document.getElementById("busca").addEventListener("input", (e) => {
+    clearTimeout(timerBusca);
+    timerBusca = setTimeout(() => { busca = e.target.value.trim(); carregar(true); }, 450);
+  });
+
+  document.getElementById("abas").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-aba]");
+    if (!btn) return;
+    document.querySelectorAll("#abas button").forEach((b) => b.classList.remove("ativo"));
+    btn.classList.add("ativo");
+    aba = btn.dataset.aba;
+    categoria = "";
+    carregarCategorias();
+    carregar(true);
+  });
+
+  // ---------- Player ----------
+  const player = document.getElementById("player");
+  const video = document.getElementById("video");
+  const erroPlayer = document.getElementById("erroPlayer");
+  let hls = null;
+
+  async function assistir(item) {
+    document.getElementById("playerNome").textContent = item.name;
+    erroPlayer.style.display = "none";
+    player.classList.add("aberto");
+    pararVideo();
+
+    if (!configurado) {
+      erroPlayer.textContent = "Modo prévia: o vídeo só toca depois que o Supabase e a sua lista forem ligados.";
+      erroPlayer.style.display = "block";
+      return;
+    }
+
+    try {
+      // Pede um endereço temporário de reprodução (expira em 2 horas).
+      const data = await chamarFuncao(item.index >= 0
+        ? { action: "play_token", index: item.index }
+        : { action: "play_token", name: item.name, kind: item.kind });
+      const url = `${cfg.SUPABASE_URL}/functions/v1/playlist-proxy?action=stream&token=${encodeURIComponent(data.token)}`;
+      tocar(url);
+      registrarContinuar(item);
+    } catch (e) {
+      erroPlayer.textContent = "Não consegui abrir este item: " + e.message;
+      erroPlayer.style.display = "block";
+    }
+  }
+
+  function tocar(url) {
+    const ehHls = url.includes("action=stream");
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = url;
+    } else if (ehHls && window.Hls && Hls.isSupported()) {
+      hls = new Hls();
+      hls.loadSource(url);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.ERROR, (_, dados) => {
+        if (dados.fatal) {
+          erroPlayer.textContent = "Este item não abriu no navegador. Pode ser o formato que o servidor da lista entrega (filmes e séries costumam ter esse problema), ou o canal está fora do ar agora.";
+          erroPlayer.style.display = "block";
+        }
+      });
+    } else {
+      video.src = url;
+    }
+    video.play().catch(() => {
+      // Alguns aparelhos exigem começar mudo.
+      video.muted = true;
+      video.play().catch(() => {});
+      erroPlayer.textContent = "Se começar sem som, toque no botão de som do player.";
+      erroPlayer.style.display = "block";
+    });
+  }
+
+  function pararVideo() {
+    if (hls) { hls.destroy(); hls = null; }
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+
+  document.getElementById("btnFecharPlayer").onclick = () => {
+    pararVideo();
+    player.classList.remove("aberto");
+  };
+  document.getElementById("btnTelaCheia").onclick = () => {
+    if (video.requestFullscreen) video.requestFullscreen();
+    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+  };
+
+  async function registrarContinuar(item) {
+    if (!configurado) return;
+    await sb.from("continue_watching").upsert({
+      user_id: usuario.id, item_key: chaveItem(item), name: item.name,
+      kind: item.kind, category: item.category || null, logo: item.logo || null,
+      watched_at: new Date().toISOString()
+    });
+    carregarContinuar();
+  }
+
+  async function carregarContinuar() {
+    if (!configurado) return;
+    const { data } = await sb.from("continue_watching")
+      .select("*").order("watched_at", { ascending: false }).limit(12);
+    const box = document.getElementById("continuarBox");
+    const gradeC = document.getElementById("continuarGrade");
+    gradeC.innerHTML = "";
+    if (data && data.length) {
+      box.style.display = "";
+      data.forEach((row) => gradeC.appendChild(card({
+        index: -99, name: row.name, kind: row.kind,
+        category: row.category || "", logo: row.logo || ""
+      })));
+    } else {
+      box.style.display = "none";
+    }
+  }
+
+  // ---------- Lista ----------
+  const listaUrl = document.getElementById("listaUrl");
+  const btnSalvarLista = document.getElementById("btnSalvarLista");
+  const btnTrocarLista = document.getElementById("btnTrocarLista");
+
+  function listaJaSalva() {
+    document.getElementById("listaTexto").textContent =
+      "Sua lista já está salva na sua conta. Para usar outra, toque em Trocar lista.";
+    listaUrl.style.display = "none";
+    btnSalvarLista.style.display = "none";
+    btnTrocarLista.style.display = "";
+  }
+
+  btnTrocarLista.onclick = () => {
+    listaUrl.style.display = "";
+    btnSalvarLista.style.display = "";
+    btnTrocarLista.style.display = "none";
+    listaUrl.focus();
+  };
+
+  btnSalvarLista.onclick = async () => {
+    const url = listaUrl.value.trim();
+    if (!/^https?:\/\//i.test(url)) {
+      mostrarAviso("Cole o link completo da lista, começando com http:// ou https://");
+      return;
+    }
+    if (!configurado) {
+      mostrarAviso("Modo prévia: a lista só é salva depois que o Supabase for ligado. Não cole sua lista real aqui ainda.");
+      listaUrl.value = "";
+      return;
+    }
+    btnSalvarLista.disabled = true;
+    btnSalvarLista.textContent = "Salvando...";
+    try {
+      const { error } = await sb.from("playlists")
+        .upsert({ user_id: usuario.id, playlist_url: url });
+      if (error) throw error;
+      listaUrl.value = "";
+      mostrarAviso("");
+      listaJaSalva();
+      carregarCategorias();
+      carregar(true);
+    } catch (e) {
+      mostrarAviso("Não consegui salvar a lista: " + e.message);
+    } finally {
+      btnSalvarLista.disabled = false;
+      btnSalvarLista.textContent = "Salvar lista";
+    }
+  };
+
+  document.getElementById("btnSair").onclick = async () => {
+    if (configurado) await sb.auth.signOut();
+    location.replace("index.html");
+  };
+
+  // ---------- Início ----------
+  (async function iniciar() {
+    if (!configurado) {
+      mostrarAviso("Modo prévia com itens de exemplo: o Supabase ainda não foi ligado. O visual é este; login, lista e vídeo entram depois da publicação.");
+      carregar(true);
+      return;
+    }
+    sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    const { data } = await sb.auth.getSession();
+    if (!data.session) { location.replace("index.html"); return; }
+    usuario = data.session.user;
+
+    const { data: favs } = await sb.from("favorites").select("*");
+    (favs || []).forEach((row) => favoritos.set(row.item_key, {
+      index: -99, name: row.name, kind: row.kind,
+      category: row.category || "", logo: row.logo || ""
+    }));
+
+    const { data: lista } = await sb.from("playlists")
+      .select("user_id").eq("user_id", usuario.id).maybeSingle();
+    if (lista) listaJaSalva();
+
+    carregarContinuar();
+    carregarCategorias();
+    carregar(true);
+  })();
+</script>
+</body>
+</html>
